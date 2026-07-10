@@ -2,6 +2,7 @@ from typing import Literal
 
 from rdagent.app.data_science.conf import DS_RD_SETTING
 from rdagent.components.coder.CoSTEER.config import CoSTEERSettings
+from rdagent.utils.code_execution import require_unsafe_local_code_execution_opt_in
 from rdagent.utils.env import (
     CondaConf,
     DockerEnv,
@@ -20,7 +21,9 @@ class DSCoderCoSTEERSettings(CoSTEERSettings):
         env_prefix = "DS_Coder_CoSTEER_"
 
     max_seconds_multiplier: int = 4
-    env_type: str = "docker"
+    env_type: Literal["docker", "conda"] = "docker"
+    allow_unsafe_local_code_execution: bool = False
+    """Require a second explicit opt-in before generated data-science code may run on the host."""
     # TODO: extract a function for env and conf.
     extra_evaluator: list[str] = []
     """Extra evaluators to use"""
@@ -60,6 +63,10 @@ def get_ds_env(
         env_conf = DSDockerConf() if conf_type == "kaggle" else MLEBDockerConf()
         env = DockerEnv(conf=env_conf)
     elif conf.env_type == "conda":
+        require_unsafe_local_code_execution_opt_in(
+            allowed=conf.allow_unsafe_local_code_execution,
+            opt_in_name="DS_Coder_CoSTEER_ALLOW_UNSAFE_LOCAL_CODE_EXECUTION",
+        )
         env = LocalEnv(
             conf=(
                 CondaConf(conda_env_name=conf_type) if conf_type == "kaggle" else MLECondaConf(conda_env_name=conf_type)

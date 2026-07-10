@@ -1,5 +1,21 @@
+from typing import Literal
+
+from pydantic_settings import SettingsConfigDict
+from rdagent.core.conf import ExtendedBaseSettings
 from rdagent.core.experiment import FBWorkspace
-from rdagent.utils.env import QlibCondaConf, QlibCondaEnv
+from rdagent.utils.code_execution import require_unsafe_local_code_execution_opt_in
+from rdagent.utils.env import QlibCondaConf, QlibCondaEnv, QTDockerEnv
+
+
+class QlibFeatureValidationSettings(ExtendedBaseSettings):
+    """Execution policy for validating generated Qlib feature expressions."""
+
+    model_config = SettingsConfigDict(env_prefix="QLIB_FEATURE_VALIDATION_")
+
+    env_type: Literal["docker", "conda"] = "docker"
+    allow_unsafe_local_code_execution: bool = False
+
+
 
 ALPHA20 = {
     "RESI5": "Resi($close, 5)/$close",
@@ -197,9 +213,20 @@ df = D.features(["SH600000"], expressions, start_time="2008-01-01", end_time="20
 
 
 def validate_qlib_features(expressions: list[str]) -> bool:
-    _TFW.inject_files(**{"test_fea.py": TEST_FEATURE_CODE.format(experessions=str(expressions))})
+    conf = QlibFeatureValidationSettings()
+    if conf.env_type == "docker":
+        qlib_env = QTDockerEnv()
+    elif conf.env_type == "conda":
+        require_unsafe_local_code_execution_opt_in(
+            allowed=conf.allow_unsafe_local_code_execution,
+            opt_in_name="QLIB_FEATURE_VALIDATION_ALLOW_UNSAFE_LOCAL_CODE_EXECUTION",
+        )
+        qlib_env = QlibCondaEnv(conf=QlibCondaConf())
+    else:
+        message = f"Unknown env type: {conf.env_type}"
+        raise ValueError(message)
 
-    qlib_env = QlibCondaEnv(conf=QlibCondaConf())
+    _TFW.inject_files(**{"test_fea.py": TEST_FEATURE_CODE.format(experessions=str(expressions))})
     qlib_env.prepare()
     res = _TFW.run(
         env=qlib_env,

@@ -13,7 +13,6 @@ import numpy as np
 import pandas as pd
 import yaml
 from loguru import logger
-
 from rdagent.app.data_science.conf import DS_RD_SETTING
 from rdagent.components.coder.data_science.conf import get_ds_env
 from rdagent.core.experiment import FBWorkspace
@@ -27,6 +26,7 @@ from rdagent.scenarios.data_science.experiment.experiment import DSExperiment
 from rdagent.utils.agent.ret import PythonAgentOut
 from rdagent.utils.agent.tpl import T
 from rdagent.utils.fmt import shrink_text
+from rdagent.utils.safe_parse import literal_mapping
 from rdagent.utils.workflow import wait_retry
 
 # --- Configuration Constants ---
@@ -588,7 +588,7 @@ def _parsing_score(grade_stdout: str) -> Optional[float]:
             pass
         try:
             # Priority 2: Eval dict
-            return float(eval(json_str)["score"])
+            return float(literal_mapping(json_str)["score"])
         except:
             pass
         try:

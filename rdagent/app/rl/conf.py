@@ -1,7 +1,6 @@
 from pathlib import Path
 
 from pydantic_settings import SettingsConfigDict
-
 from rdagent.core.conf import ExtendedBaseSettings
 
 
@@ -35,6 +34,9 @@ class RLPostTrainingPropSetting(ExtendedBaseSettings):
     # Benchmark evaluation
     benchmark_timeout: int = 0
     """Benchmark evaluation timeout in seconds. 0 means no timeout."""
+
+    allow_unsafe_local_code_execution: bool = False
+    """Require explicit opt-in before LLM-generated training code may run on the host."""
 
 
 # Global setting instance

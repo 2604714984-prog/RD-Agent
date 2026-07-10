@@ -9,6 +9,7 @@ from rdagent.components.coder.model_coder.conf import MODEL_COSTEER_SETTINGS
 from rdagent.core.experiment import Experiment, FBWorkspace
 from rdagent.core.utils import cache_with_pickle
 from rdagent.oai.llm_utils import md5_hash
+from rdagent.utils.code_execution import require_unsafe_local_code_execution_opt_in
 from rdagent.utils.env import KGDockerEnv, QlibCondaConf, QlibCondaEnv, QTDockerEnv
 
 
@@ -117,6 +118,10 @@ class ModelFBWorkspace(FBWorkspace):
                 if MODEL_COSTEER_SETTINGS.env_type == "docker":
                     qtde = QTDockerEnv()
                 elif MODEL_COSTEER_SETTINGS.env_type == "conda":
+                    require_unsafe_local_code_execution_opt_in(
+                        allowed=MODEL_COSTEER_SETTINGS.allow_unsafe_local_code_execution,
+                        opt_in_name="MODEL_CoSTEER_ALLOW_UNSAFE_LOCAL_CODE_EXECUTION",
+                    )
                     qtde = QlibCondaEnv(conf=QlibCondaConf())
                 else:
                     raise ValueError(f"Unknown env_type: {MODEL_COSTEER_SETTINGS.env_type}")

@@ -14,7 +14,6 @@ from pathlib import Path
 from typing import Dict, List, Optional, Set
 
 import yaml
-
 from rdagent.components.coder.finetune.conf import (
     FT_DEBUG_YAML_FILE_NAME,
     FT_TEST_PARAMS_FILE_NAME,
@@ -24,6 +23,7 @@ from rdagent.components.coder.finetune.conf import (
 from rdagent.core.experiment import FBWorkspace
 from rdagent.log import rdagent_logger as logger
 from rdagent.scenarios.finetune.scen.llama_factory_manager import LLaMAFactory_manager
+from rdagent.utils.safe_parse import literal_mapping
 
 DIRNAME = Path(__file__).absolute().resolve().parent
 
@@ -229,7 +229,7 @@ class LLMConfigValidator:
             final_metrics = re.search(r"\{'train_runtime':[^}]+\}", stdout)
             if final_metrics:
                 try:
-                    metrics = eval(final_metrics.group(0))  # Safe: only numbers and strings
+                    metrics = literal_mapping(final_metrics.group(0))
                     result["final_metrics"] = {
                         "train_loss": metrics.get("train_loss"),
                         "train_runtime": metrics.get("train_runtime"),

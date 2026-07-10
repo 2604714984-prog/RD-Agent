@@ -13,11 +13,12 @@ import time
 from pathlib import Path
 
 import requests
-
+from rdagent.app.rl.conf import RL_RD_SETTING
 from rdagent.core.developer import Developer
 from rdagent.core.experiment import Experiment
 from rdagent.core.scenario import Scenario
 from rdagent.log import rdagent_logger as logger
+from rdagent.utils.code_execution import require_unsafe_local_code_execution_opt_in
 
 
 class RLPostTrainingRunner(Developer):
@@ -41,6 +42,11 @@ class RLPostTrainingRunner(Developer):
             logger.warning("No main.py in experiment workspace, skipping")
             exp.result = {"exit_code": -1, "stdout": "No main.py generated"}
             return exp
+
+        require_unsafe_local_code_execution_opt_in(
+            allowed=RL_RD_SETTING.allow_unsafe_local_code_execution,
+            opt_in_name="RL_ALLOW_UNSAFE_LOCAL_CODE_EXECUTION",
+        )
 
         # 从 env var 读取路径（run.py 已设置）
         ws_dir = os.environ.get("WORKSPACE", "")

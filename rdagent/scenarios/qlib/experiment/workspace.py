@@ -3,10 +3,10 @@ from pathlib import Path
 from typing import Any
 
 import pandas as pd
-
 from rdagent.components.coder.model_coder.conf import MODEL_COSTEER_SETTINGS
 from rdagent.core.experiment import FBWorkspace
 from rdagent.log import rdagent_logger as logger
+from rdagent.utils.code_execution import require_unsafe_local_code_execution_opt_in
 from rdagent.utils.env import QlibCondaConf, QlibCondaEnv, QTDockerEnv
 
 
@@ -19,6 +19,10 @@ class QlibFBWorkspace(FBWorkspace):
         if MODEL_COSTEER_SETTINGS.env_type == "docker":
             qtde = QTDockerEnv()
         elif MODEL_COSTEER_SETTINGS.env_type == "conda":
+            require_unsafe_local_code_execution_opt_in(
+                allowed=MODEL_COSTEER_SETTINGS.allow_unsafe_local_code_execution,
+                opt_in_name="MODEL_CoSTEER_ALLOW_UNSAFE_LOCAL_CODE_EXECUTION",
+            )
             qtde = QlibCondaEnv(conf=QlibCondaConf())
         else:
             logger.error(f"Unknown env_type: {MODEL_COSTEER_SETTINGS.env_type}")
