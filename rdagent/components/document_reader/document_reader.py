@@ -5,7 +5,6 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import fitz
-import requests
 from azure.ai.formrecognizer import DocumentAnalysisClient
 from azure.core.credentials import AzureKeyCredential
 from langchain_community.document_loaders import PyPDFDirectoryLoader, PyPDFLoader
@@ -15,6 +14,9 @@ if TYPE_CHECKING:
     from langchain_core.documents import Document
 
 from rdagent.core.conf import RD_AGENT_SETTINGS
+from rdagent.http_safety import bounded_get_bytes
+
+MAX_REMOTE_PDF_BYTES = 50 * 1024 * 1024
 
 
 def load_documents_by_langchain(path: str) -> list:
@@ -26,10 +28,7 @@ def load_documents_by_langchain(path: str) -> list:
     Returns:
         list: A list of loaded documents.
     """
-    if Path(path).is_dir():
-        loader = PyPDFDirectoryLoader(path, silent_errors=True)
-    else:
-        loader = PyPDFLoader(path)
+    loader = PyPDFDirectoryLoader(path, silent_errors=True) if Path(path).is_dir() else PyPDFLoader(path)
     return loader.load()
 
 
@@ -111,11 +110,10 @@ def load_and_process_pdfs_by_azure_document_intelligence(path: Path) -> dict[str
 
 def extract_first_page_screenshot_from_pdf(pdf_path: str) -> Image:
     if not Path(pdf_path).exists():
-        doc = fitz.open(stream=io.BytesIO(requests.get(pdf_path).content), filetype="pdf")
+        pdf_bytes = bounded_get_bytes(pdf_path, max_bytes=MAX_REMOTE_PDF_BYTES)
+        doc = fitz.open(stream=io.BytesIO(pdf_bytes), filetype="pdf")
     else:
         doc = fitz.open(pdf_path)
     page = doc.load_page(0)
     pix = page.get_pixmap()
-    image = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
-
-    return image
+    return Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
