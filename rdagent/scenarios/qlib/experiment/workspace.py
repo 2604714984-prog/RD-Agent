@@ -1,12 +1,11 @@
 import re
 from pathlib import Path
-from typing import Any
 
 import pandas as pd
-
 from rdagent.components.coder.model_coder.conf import MODEL_COSTEER_SETTINGS
 from rdagent.core.experiment import FBWorkspace
 from rdagent.log import rdagent_logger as logger
+from rdagent.utils.code_execution import require_unsafe_local_code_execution_opt_in
 from rdagent.utils.env import QlibCondaConf, QlibCondaEnv, QTDockerEnv
 
 
@@ -19,6 +18,10 @@ class QlibFBWorkspace(FBWorkspace):
         if MODEL_COSTEER_SETTINGS.env_type == "docker":
             qtde = QTDockerEnv()
         elif MODEL_COSTEER_SETTINGS.env_type == "conda":
+            require_unsafe_local_code_execution_opt_in(
+                allowed=MODEL_COSTEER_SETTINGS.allow_unsafe_local_code_execution,
+                opt_in_name="MODEL_CoSTEER_ALLOW_UNSAFE_LOCAL_CODE_EXECUTION",
+            )
             qtde = QlibCondaEnv(conf=QlibCondaConf())
         else:
             logger.error(f"Unknown env_type: {MODEL_COSTEER_SETTINGS.env_type}")
@@ -54,6 +57,5 @@ class QlibFBWorkspace(FBWorkspace):
             matches = re.findall(pattern, execute_qlib_log)
             execute_qlib_log = "\n".join(matches)
             return pd.read_csv(qlib_res_path, index_col=0).iloc[:, 0], execute_qlib_log
-        else:
-            logger.error(f"File {qlib_res_path} does not exist.")
-            return None, execute_qlib_log
+        logger.error(f"File {qlib_res_path} does not exist.")
+        return None, execute_qlib_log

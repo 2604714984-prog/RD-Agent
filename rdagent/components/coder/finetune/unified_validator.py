@@ -11,19 +11,17 @@ import re
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Dict, List, Optional, Set
 
 import yaml
-
 from rdagent.components.coder.finetune.conf import (
     FT_DEBUG_YAML_FILE_NAME,
     FT_TEST_PARAMS_FILE_NAME,
-    get_ft_env,
     get_workspace_prefix,
 )
 from rdagent.core.experiment import FBWorkspace
 from rdagent.log import rdagent_logger as logger
 from rdagent.scenarios.finetune.scen.llama_factory_manager import LLaMAFactory_manager
+from rdagent.utils.safe_parse import literal_mapping
 
 DIRNAME = Path(__file__).absolute().resolve().parent
 
@@ -47,7 +45,7 @@ class ValidationResult:
     filtered_config: str
     execution_output: str = ""  # Parsed/summarized output for LLM
     raw_stdout: str = ""  # Full raw stdout for UI display
-    errors: List[str] = field(default_factory=list)
+    errors: list[str] = field(default_factory=list)
     execution_time: float = 0.0
 
 
@@ -61,7 +59,7 @@ class LLMConfigValidator:
     """
 
     def __init__(self):
-        self._supported_params_cache: Optional[Set[str]] = None
+        self._supported_params_cache: set[str] | None = None
 
     def validate_and_test(self, config_yaml: str, workspace: FBWorkspace, env) -> ValidationResult:
         """Three-step validation: parameter filtering + injection + micro-batch testing"""
@@ -86,7 +84,7 @@ class LLMConfigValidator:
 
         return result
 
-    def _filter_parameters(self, config_yaml: str) -> tuple[str, List[str]]:
+    def _filter_parameters(self, config_yaml: str) -> tuple[str, list[str]]:
         """Filter configuration parameters to only include supported ones.
 
         Returns:
@@ -125,7 +123,7 @@ class LLMConfigValidator:
         logger.info(f"Injected required parameters: {SYSTEM_MANAGED_PARAMS}")
         return yaml.dump(config, default_flow_style=False, sort_keys=False)
 
-    def _get_supported_parameters(self) -> Set[str]:
+    def _get_supported_parameters(self) -> set[str]:
         """Get supported parameters from LlamaFactory Manager"""
         if self._supported_params_cache is not None:
             return self._supported_params_cache
@@ -191,7 +189,7 @@ class LLMConfigValidator:
             rank0_block = "\n".join(line.replace("[rank0]: ", "").replace("[rank0]:", "") for line in rank0_lines)
             # Find traceback in rank0 block
             tb_match = re.search(
-                r"Traceback \(most recent call last\):.*?(?:Error|Exception):[^\n]+", rank0_block, re.DOTALL
+                r"Traceback \(most recent call last\):.*?(?:Error|Exception):[^\n]+", rank0_block, re.DOTALL,
             )
             if tb_match:
                 error_text = tb_match.group(0)
@@ -200,7 +198,7 @@ class LLMConfigValidator:
         # Use findall to get ALL tracebacks, then keep the first one (root cause)
         if not error_text:
             all_tracebacks = re.findall(
-                r"Traceback \(most recent call last\):.*?(?:Error|Exception):[^\n]+", stdout, re.DOTALL
+                r"Traceback \(most recent call last\):.*?(?:Error|Exception):[^\n]+", stdout, re.DOTALL,
             )
             if all_tracebacks:
                 # First traceback is usually the root cause
@@ -229,7 +227,7 @@ class LLMConfigValidator:
             final_metrics = re.search(r"\{'train_runtime':[^}]+\}", stdout)
             if final_metrics:
                 try:
-                    metrics = eval(final_metrics.group(0))  # Safe: only numbers and strings
+                    metrics = literal_mapping(final_metrics.group(0))
                     result["final_metrics"] = {
                         "train_loss": metrics.get("train_loss"),
                         "train_runtime": metrics.get("train_runtime"),
@@ -286,7 +284,7 @@ class LLMConfigValidator:
         workspace.remove_files([FT_DEBUG_YAML_FILE_NAME, FT_TEST_PARAMS_FILE_NAME])
 
         # Parse and store structured execution output (reduces ~36k tokens to ~500)
-        raw_stdout = training_result.stdout if training_result.stdout else ""
+        raw_stdout = training_result.stdout or ""
         result.raw_stdout = raw_stdout  # Keep full log for UI
         result.execution_output = self._parse_execution_log(raw_stdout, training_result.exit_code)
 

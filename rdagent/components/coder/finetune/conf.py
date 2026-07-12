@@ -1,9 +1,7 @@
 import json
 import os
-import re
-import shutil
 from pathlib import Path
-from typing import Any, Literal
+from typing import Literal
 
 from rdagent.app.finetune.llm.conf import FT_RD_SETTING
 from rdagent.components.coder.CoSTEER.config import CoSTEERSettings
@@ -11,6 +9,7 @@ from rdagent.core.experiment import FBWorkspace
 from rdagent.log import rdagent_logger as logger
 from rdagent.scenarios.finetune.scen.utils import _compute_column_stats
 from rdagent.utils.agent.tpl import T
+from rdagent.utils.code_execution import require_unsafe_local_code_execution_opt_in
 from rdagent.utils.env import (
     BenchmarkCondaConf,
     BenchmarkCondaEnv,
@@ -132,11 +131,23 @@ class FTCoderCoSTEERSettings(CoSTEERSettings):
     max_seconds_multiplier: int = 8
     """LLM training takes longer, use higher multiplier"""
 
-    env_type: str = "docker"
+    env_type: Literal["docker", "conda"] = "docker"
     """Environment type for LLM fine-tuning (docker/conda)"""
+
+    allow_unsafe_local_code_execution: bool = False
+    """Require a second explicit opt-in before generated fine-tuning code may run on the host."""
 
     extra_eval: list[str] = []
     """Extra evaluators"""
+
+
+def _require_ft_local_execution_opt_in(conf: FTCoderCoSTEERSettings) -> None:
+    if conf.env_type != "conda":
+        return
+    require_unsafe_local_code_execution_opt_in(
+        allowed=conf.allow_unsafe_local_code_execution,
+        opt_in_name="FT_Coder_CoSTEER_ALLOW_UNSAFE_LOCAL_CODE_EXECUTION",
+    )
 
 
 def _get_standard_ft_volumes() -> dict:
@@ -193,6 +204,7 @@ def get_ft_env(
     """
 
     conf = FTCoderCoSTEERSettings()
+    _require_ft_local_execution_opt_in(conf)
 
     # Select timeout based on operation type
     timeout_map = {
@@ -321,6 +333,7 @@ def get_benchmark_env(
         Configured environment ready for benchmark evaluation
     """
     conf = FTCoderCoSTEERSettings()
+    _require_ft_local_execution_opt_in(conf)
 
     # Use benchmark-specific timeout or config default
     if timeout is None:

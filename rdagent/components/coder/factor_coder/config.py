@@ -1,10 +1,10 @@
 import os
-from typing import Optional
+from typing import Literal
 
 from pydantic_settings import SettingsConfigDict
-
 from rdagent.components.coder.CoSTEER.config import CoSTEERSettings
-from rdagent.utils.env import CondaConf, Env, LocalEnv
+from rdagent.utils.code_execution import require_unsafe_local_code_execution_opt_in
+from rdagent.utils.env import CondaConf, Env, LocalEnv, QTDockerEnv
 
 
 class FactorCoSTEERSettings(CoSTEERSettings):
@@ -26,18 +26,33 @@ class FactorCoSTEERSettings(CoSTEERSettings):
     """Method for the selection of factors implementation"""
 
     python_bin: str = "python"
-    """Path to the Python binary"""
+    """Path to the host Python binary, used only after unsafe local execution is explicitly enabled."""
+
+    env_type: Literal["docker", "conda"] = "docker"
+    """Run generated factor code in a container unless local execution is explicitly selected."""
+
+    allow_unsafe_local_code_execution: bool = False
+    """Require a second explicit opt-in before generated factor code may run on the host."""
 
 
 def get_factor_env(
-    conf_type: Optional[str] = None,
+    conf_type: str | None = None,
     extra_volumes: dict = {},
     running_timeout_period: int = 600,
-    enable_cache: Optional[bool] = None,
+    enable_cache: bool | None = None,
 ) -> Env:
     conf = FactorCoSTEERSettings()
-    if hasattr(conf, "python_bin"):
+    if conf.env_type == "docker":
+        env = QTDockerEnv()
+    elif conf.env_type == "conda":
+        require_unsafe_local_code_execution_opt_in(
+            allowed=conf.allow_unsafe_local_code_execution,
+            opt_in_name="FACTOR_CoSTEER_ALLOW_UNSAFE_LOCAL_CODE_EXECUTION",
+        )
         env = LocalEnv(conf=(CondaConf(conda_env_name=os.environ.get("CONDA_DEFAULT_ENV"))))
+    else:
+        message = f"Unknown env type: {conf.env_type}"
+        raise ValueError(message)
     env.conf.extra_volumes = extra_volumes.copy()
     env.conf.running_timeout_period = running_timeout_period
     if enable_cache is not None:
