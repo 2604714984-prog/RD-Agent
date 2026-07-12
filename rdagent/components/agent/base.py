@@ -4,7 +4,7 @@ import nest_asyncio
 from prefect import task
 from prefect.cache_policies import INPUTS
 from pydantic_ai import Agent
-from pydantic_ai.mcp import MCPServerStreamableHTTP
+from pydantic_ai.mcp import StreamableHttpTransport as MCPServerStreamableHTTP
 
 from rdagent.oai.backend.pydantic_ai import get_agent_model
 

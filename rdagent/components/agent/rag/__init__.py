@@ -1,4 +1,4 @@
-from pydantic_ai.mcp import MCPServerStreamableHTTP
+from pydantic_ai.mcp import StreamableHttpTransport as MCPServerStreamableHTTP
 
 from rdagent.components.agent.base import PAIAgent
 from rdagent.components.agent.rag.conf import SETTINGS
